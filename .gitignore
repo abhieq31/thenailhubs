@@ -27,3 +27,6 @@ dist/
 
 # Test coverage reports
 coverage/
+
+# Local agent config
+.claude/
