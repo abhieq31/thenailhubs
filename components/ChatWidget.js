@@ -7,6 +7,7 @@ import { nowInSalonTime, formatDateLong, formatTime12h, timeToMinutes } from '@/
 import { emptyDayMessage } from '@/lib/availability';
 import { normalizeIndianMobile } from '@/lib/phone';
 import { buildCalendarIcs } from '@/lib/calendar';
+import { tabTrapTarget } from '@/lib/dialogFocus';
 
 function ChatWidget({ isOpen, onClose }) {
   const [messages, setMessages] = useState([]);
@@ -15,6 +16,7 @@ function ChatWidget({ isOpen, onClose }) {
   const [isTyping, setIsTyping] = useState(false);
   const [quickReplies, setQuickReplies] = useState([]);
   const messagesEndRef = useRef(null);
+  const chatRef = useRef(null);
   // Active booking / reschedule / manage flow (kept in a ref so async
   // handlers and the input handler always see the latest step)
   const flowRef = useRef(null);
@@ -75,11 +77,36 @@ function ChatWidget({ isOpen, onClose }) {
 
   useEffect(() => {
     if (!isOpen) return undefined;
+    const previouslyFocused = document.activeElement;
+    const root = chatRef.current;
+    const items = root
+      ? [...root.querySelectorAll('button, [href], input, select, textarea')].filter((el) => !el.disabled)
+      : [];
+    (items[0] || root)?.focus();
+
     const onKey = (e) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const dialog = chatRef.current;
+      if (!dialog) return;
+      const list = [...dialog.querySelectorAll('button, [href], input, select, textarea')].filter(
+        (el) => !el.disabled && el.tabIndex !== -1
+      );
+      const next = tabTrapTarget(document.activeElement, list, e.shiftKey, dialog);
+      if (next) {
+        e.preventDefault();
+        next.focus();
+      }
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      if (previouslyFocused && previouslyFocused.isConnected) previouslyFocused.focus();
+    };
   }, [isOpen, onClose]);
 
   // Simulate typing effect
@@ -994,7 +1021,7 @@ Leave your own review after your visit!`;
   if (!isOpen) return null;
 
   return (
-    <div className="chat-widget" role="dialog" aria-modal="true" aria-labelledby="chat-title">
+    <div className="chat-widget" ref={chatRef} role="dialog" aria-modal="true" aria-labelledby="chat-title" tabIndex={-1}>
       <div className="chat-header">
         <div className="header-content">
           <div className="header-avatar">

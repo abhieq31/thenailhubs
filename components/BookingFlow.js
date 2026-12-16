@@ -7,6 +7,7 @@ import { timeToMinutes } from '@/lib/time';
 import { api } from '@/lib/clientApi';
 import { normalizeIndianMobile } from '@/lib/phone';
 import { googleCalendarUrl } from '@/lib/calendar';
+import { tabTrapTarget } from '@/lib/dialogFocus';
 
 // ── Minimal 3-step booking sheet ────────────────────────────────────
 // Service → Date & time → Your details → Confirmed.
@@ -40,6 +41,13 @@ function groupSlots(slots) {
   return groups.filter((g) => g.items.length > 0);
 }
 
+function focusable(root) {
+  if (!root) return [];
+  return [...root.querySelectorAll('button, [href], input, select, textarea')].filter(
+    (el) => !el.disabled && el.tabIndex !== -1
+  );
+}
+
 function BookingFlow({ open, initialService, onClose }) {
   const [step, setStep] = useState(0);
   const [service, setService] = useState(null);
@@ -70,7 +78,8 @@ function BookingFlow({ open, initialService, onClose }) {
     if (!open) return undefined;
     const previouslyFocused = document.activeElement;
     document.body.style.overflow = 'hidden';
-    sheetRef.current?.focus();
+    const initial = focusable(sheetRef.current);
+    (initial[0] || sheetRef.current)?.focus();
 
     const onKey = (e) => {
       if (e.key === 'Escape') {
@@ -80,19 +89,10 @@ function BookingFlow({ open, initialService, onClose }) {
       }
       if (e.key !== 'Tab') return;
       const sheet = sheetRef.current;
-      if (!sheet) return;
-      const items = [...sheet.querySelectorAll('button, [href], input, select, textarea')].filter(
-        (el) => !el.disabled && el.tabIndex !== -1
-      );
-      if (!items.length) return;
-      const first = items[0];
-      const last = items[items.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
+      const next = tabTrapTarget(document.activeElement, focusable(sheet), e.shiftKey, sheet);
+      if (next) {
         e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
+        next.focus();
       }
     };
     window.addEventListener('keydown', onKey);
