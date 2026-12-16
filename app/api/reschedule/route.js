@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { validateSlot, fetchAppointmentsForDate } from '@/lib/availability';
 import { getSupabase, NOT_CONFIGURED } from '@/lib/supabase';
 import { isRateLimited } from '@/lib/rateLimit';
+import { readJsonBody } from '@/lib/readJson';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,7 +11,9 @@ export async function POST(request) {
     return NextResponse.json({ detail: 'Too many attempts — please wait a few minutes and try again.' }, { status: 429 });
   }
 
-  const { confirmation_id, new_date, new_time } = await request.json();
+  const body = await readJsonBody(request);
+  if (!body) return NextResponse.json({ detail: 'Invalid request' }, { status: 400 });
+  const { confirmation_id, new_date, new_time } = body;
   const confirmationId = (confirmation_id || '').toUpperCase();
 
   const supabase = getSupabase();
@@ -23,7 +26,10 @@ export async function POST(request) {
       .eq('confirmation_id', confirmationId)
       .maybeSingle();
 
-    if (fetchError) return NextResponse.json({ detail: fetchError.message }, { status: 500 });
+    if (fetchError) {
+      console.error('reschedule lookup failed', fetchError.code || 'unknown');
+      return NextResponse.json({ detail: 'Could not load that appointment. Please try again.' }, { status: 500 });
+    }
     if (!appointment) return NextResponse.json({ detail: 'Appointment not found' }, { status: 404 });
     if (appointment.status !== 'confirmed') {
       return NextResponse.json({ detail: 'Appointment is not active' }, { status: 400 });
@@ -45,7 +51,8 @@ export async function POST(request) {
       if (updateError.code === '23P01') {
         return NextResponse.json({ detail: 'This time slot was just booked by someone else' }, { status: 409 });
       }
-      return NextResponse.json({ detail: updateError.message }, { status: 500 });
+      console.error('reschedule update failed', updateError.code || 'unknown');
+      return NextResponse.json({ detail: 'Could not move the appointment. Please try again.' }, { status: 500 });
     }
 
     return NextResponse.json({
@@ -54,6 +61,7 @@ export async function POST(request) {
       confirmation_id: confirmationId,
     });
   } catch (e) {
-    return NextResponse.json({ detail: e.message }, { status: 500 });
+    console.error('reschedule failed', e);
+    return NextResponse.json({ detail: 'Could not move the appointment. Please try again.' }, { status: 500 });
   }
 }

@@ -1,4 +1,5 @@
 import React from 'react';
+import { HOURS, SERVICES } from '@/lib/businessRules';
 
 function About() {
   return (
@@ -26,16 +27,16 @@ function About() {
 
             <div className="about-highlights">
               <div className="highlight-item">
-                <div className="highlight-number">5+</div>
-                <div className="highlight-label">Years Experience</div>
+                <div className="highlight-number">{Object.keys(SERVICES).length}</div>
+                <div className="highlight-label">Services</div>
               </div>
               <div className="highlight-item">
-                <div className="highlight-number">1000+</div>
-                <div className="highlight-label">Happy Clients</div>
+                <div className="highlight-number">{HOURS.workingDays.length}</div>
+                <div className="highlight-label">Days Open</div>
               </div>
               <div className="highlight-item">
-                <div className="highlight-number">7</div>
-                <div className="highlight-label">Premium Services</div>
+                <div className="highlight-number">24/7</div>
+                <div className="highlight-label">Online Booking</div>
               </div>
             </div>
 
@@ -43,12 +44,12 @@ function About() {
               <h3>Why Choose Us?</h3>
               <ul className="why-list">
                 <li><span className="check-icon">✓</span> Women-owned and operated</li>
-                <li><span className="check-icon">✓</span> 5+ years of experience</li>
+                <li><span className="check-icon">✓</span> Open every day, 11 AM – 6 PM</li>
                 <li><span className="check-icon">✓</span> Premium quality products</li>
                 <li><span className="check-icon">✓</span> Hygienic and sanitized tools</li>
                 <li><span className="check-icon">✓</span> Relaxing ambiance</li>
                 <li><span className="check-icon">✓</span> Personalized service</li>
-                <li><span className="check-icon">✓</span> AI virtual try-on — first in Gujarat</li>
+                <li><span className="check-icon">✓</span> On-device nail try-on — the camera stays on your phone</li>
               </ul>
             </div>
           </div>

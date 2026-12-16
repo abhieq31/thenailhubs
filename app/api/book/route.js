@@ -5,8 +5,10 @@ import {
   fetchAppointmentsForDate,
   generateConfirmationId,
 } from '@/lib/availability';
+import { normalizeIndianMobile } from '@/lib/phone';
 import { getSupabase, NOT_CONFIGURED } from '@/lib/supabase';
 import { isRateLimited } from '@/lib/rateLimit';
+import { readJsonBody } from '@/lib/readJson';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,11 +20,14 @@ export async function POST(request) {
     );
   }
 
-  const body = await request.json();
+  const body = await readJsonBody(request);
+  if (!body) {
+    return NextResponse.json({ detail: 'Invalid request' }, { status: 400 });
+  }
   const { customer_name, customer_phone, service, appointment_date, appointment_time } = body;
 
   const name = (customer_name || '').trim();
-  const phone = (customer_phone || '').replace(/\D/g, '');
+  const phone = normalizeIndianMobile(customer_phone);
   if (name.length < 2 || name.length > 50) {
     return NextResponse.json({ detail: 'Please provide your full name' }, { status: 400 });
   }
@@ -31,6 +36,9 @@ export async function POST(request) {
   }
   if (!SERVICES[service]) {
     return NextResponse.json({ detail: 'Invalid service' }, { status: 400 });
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(appointment_date || '')) {
+    return NextResponse.json({ detail: 'Invalid date' }, { status: 400 });
   }
 
   const supabase = getSupabase();
@@ -67,11 +75,19 @@ export async function POST(request) {
       if (error.code === '23505') {
         return NextResponse.json({ detail: 'Please try again' }, { status: 500 });
       }
-      return NextResponse.json({ detail: error.message }, { status: 500 });
+      console.error('booking insert failed', error.code || 'unknown');
+      return NextResponse.json(
+        { detail: 'Could not save the booking. Please try again, or book on WhatsApp.' },
+        { status: 500 }
+      );
     }
 
     return NextResponse.json({ status: 'success', appointment: data });
   } catch (e) {
-    return NextResponse.json({ detail: e.message }, { status: 500 });
+    console.error('booking failed', e);
+    return NextResponse.json(
+      { detail: 'Could not save the booking. Please try again, or book on WhatsApp.' },
+      { status: 500 }
+    );
   }
 }

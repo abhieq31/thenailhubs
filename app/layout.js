@@ -45,7 +45,7 @@ export const metadata = {
   openGraph: {
     title: 'The Nail Hubs - A Touch Of Elegance',
     description:
-      "Ankleshwar's premier luxury nail salon. Book instantly 24/7 with our AI receptionist, or try your dream nails on with the AI studio.",
+      "Ankleshwar nail salon. Book a slot 24/7, or try colours on your own hand — the camera never leaves your phone.",
     images: ['/logo.jpg'],
   },
 };
@@ -62,6 +62,7 @@ export default function RootLayout({ children }) {
         <link rel="preconnect" href="https://www.google.com" />
       </head>
       <body>
+        <a className="skip-link" href="#content">Skip to content</a>
         <QuoteSplash />
         <ScrollReveal />
         <div className="App">

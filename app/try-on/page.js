@@ -6,17 +6,17 @@ import InstaStrip from '@/components/InstaStrip';
 export const metadata = {
   title: 'AI Nail Try-On Studio | The Nail Hubs',
   description:
-    'Try nail colours, shapes and finishes on your own hand — live, with on-device AI. The first virtual nail try-on in Gujarat, by The Nail Hubs, Ankleshwar.',
+    'Try nail colours, shapes and finishes on your own hand. Hand tracking runs on your device — the camera never uploads a photo. By The Nail Hubs, Ankleshwar.',
 };
 
 export default function TryOnPage() {
   return (
     <>
       <Navbar />
-      <main className="tryon-page">
+      <main id="content" className="tryon-page">
         <section className="tryon-hero">
           <div className="container">
-            <span className="tryon-teaser-badge">🤖 AI-Powered · Runs on your device · Free</span>
+            <span className="tryon-teaser-badge">Runs on your device · Nothing uploaded</span>
             <h1 className="section-title">Virtual Nail Try-On Studio</h1>
             <p className="section-subtitle">
               Pick a colour, shape and finish — then watch them appear on your real

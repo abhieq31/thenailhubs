@@ -57,21 +57,18 @@ function Contact() {
 
           <div className="map-container">
             <iframe
-              src="https://www.instagram.com/p/C4umxKdgbNw/embed"
+              src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3720.8286419779897!2d73.04735137496908!3d21.598003580125658!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3be0237ec798dc17%3A0xbe20ebcb0a43670a!2sThe%20Nail%20Hubs!5e0!3m2!1sen!2sin!4v1736709000000!5m2!1sen!2sin"
               width="100%"
               height="100%"
-              frameBorder="0"
-              scrolling="no"
+              style={{ border: 0, borderRadius: '15px', minHeight: '320px' }}
+              allowFullScreen=""
               loading="lazy"
-              title="Instagram Post"
-              style={{
-                background: 'white',
-                minHeight: '500px',
-                borderRadius: '15px',
-                border: '2px solid var(--primary-gold)',
-                boxShadow: '0 10px 40px rgba(201, 169, 97, 0.2)',
-              }}
+              referrerPolicy="no-referrer-when-downgrade"
+              title="Map to The Nail Hubs, Garden City, Ankleshwar"
             />
+            <a className="map-directions" href={BUSINESS.mapsUrl} target="_blank" rel="noopener noreferrer">
+              Get directions
+            </a>
           </div>
         </div>
       </div>

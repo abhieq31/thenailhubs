@@ -56,7 +56,7 @@ export default function HomePage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(localBusinessSchema) }}
       />
       <Navbar />
-      <main>
+      <main id="content">
         <Hero />
         <InstaStrip
           title="Fresh from our Instagram"

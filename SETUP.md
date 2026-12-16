@@ -1,8 +1,8 @@
-# 🚀 Launch Guide — 15 minutes, ₹0 forever
+# Launch guide
 
-This site is built to be created once and live forever: Next.js on
-Vercel's free tier + Supabase's free tier, no servers to maintain, no
-bills, no API keys required for any visible feature.
+Next.js on Vercel and Postgres on Supabase. Both have free tiers; those
+tiers have limits, so check them before you rely on this for a busy week.
+No API keys are required for the page itself to render.
 
 ## 1. Create the database (5 min)
 

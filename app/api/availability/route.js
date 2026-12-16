@@ -2,11 +2,14 @@ import { NextResponse } from 'next/server';
 import { SERVICES } from '@/lib/businessRules';
 import { computeSlots, fetchAppointmentsForDate } from '@/lib/availability';
 import { getSupabase, NOT_CONFIGURED } from '@/lib/supabase';
+import { readJsonBody } from '@/lib/readJson';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(request) {
-  const { service, date, count = 6 } = await request.json();
+  const body = await readJsonBody(request);
+  if (!body) return NextResponse.json({ detail: 'Invalid request' }, { status: 400 });
+  const { service, date, count = 6 } = body;
 
   if (!SERVICES[service]) {
     return NextResponse.json({ detail: 'Invalid service' }, { status: 400 });
@@ -23,6 +26,7 @@ export async function POST(request) {
     const slots = computeSlots(service, date, existing, Math.min(count, 12));
     return NextResponse.json({ service, date, slots, count: slots.length });
   } catch (e) {
-    return NextResponse.json({ detail: e.message }, { status: 500 });
+    console.error('availability lookup failed', e);
+    return NextResponse.json({ detail: 'Could not load availability. Please try again.' }, { status: 500 });
   }
 }

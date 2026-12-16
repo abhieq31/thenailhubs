@@ -1,59 +1,36 @@
 # The Nail Hubs
 
-Production booking platform for a real nail salon in Ankleshwar, India. Not a portfolio demo — the salon's actual calendar runs on it today.
+The booking desk for a nail salon in Ankleshwar: a visitor picks a service and a free slot, and Postgres refuses any second booking that overlaps it. The try-on paints colour on a hand in the browser and never uploads the camera.
 
-**[Live site →](https://thenailhubs.vercel.app)** · **[Try the nail try-on →](https://thenailhubs.vercel.app/try-on)**
+**Live:** [thenailhubs.vercel.app](https://thenailhubs.vercel.app) · [Try-on](https://thenailhubs.vercel.app/try-on)
 
-[![CI](https://github.com/abhieq31/thenailhubs/actions/workflows/ci.yml/badge.svg)](https://github.com/abhieq31/thenailhubs/actions/workflows/ci.yml)
-[![Next.js](https://img.shields.io/badge/Next.js-15-000000.svg)](https://nextjs.org)
-[![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL-3ECF8E.svg)](https://supabase.com)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+![Homepage: book a slot, or try colours on your own hand](docs/home.png)
 
-## For reviewers
-
-| | |
-| --- | --- |
-| **Problem** | Small business needs online booking without double-bookings or privacy leaks |
-| **Approach** | Postgres exclusion constraints make overlapping slots impossible at the DB level |
-| **Differentiator** | On-device nail try-on (MediaPipe hand tracking) — camera data never uploaded |
-| **Resilience** | Graceful degradation when any external service fails — page never breaks |
-
-## Three rules, from first principles
-
-**Double-booking is impossible, not just unlikely.** Most booking systems check "is this slot free?" and then book it — but two people clicking at the same moment can both pass the check. Here, the database itself refuses to hold two overlapping appointments ([`supabase/schema.sql`](supabase/schema.sql)). The bad state can't be handled gracefully because it can't exist at all.
-
-**The camera never phones home.** The try-on studio watches your hand through your own device's camera and paints nail colours on screen, live. No photo is ever uploaded — so it's private by construction, and serving a million visitors costs exactly what serving one does: nothing. (Customers see it branded "AI"; under the hood it's computer vision — hand tracking, not a generative model.)
-
-**Broken never shows.** Every outside service this site leans on can fail without the visitor noticing. Database down? The chat hands you a pre-filled WhatsApp message. Instagram token missing? The official profile embed appears instead. The page degrades to something simpler; it never breaks.
-
-## The parts
-
-| Where | What |
-| --- | --- |
-| [`app/`](app/) | The pages and the booking API |
-| [`components/`](components/) | The UI, the chat receptionist, the try-on studio |
-| [`lib/`](lib/) | Booking rules and time math — with the 49 tests that guard them |
-| [`supabase/schema.sql`](supabase/schema.sql) | The whole database, one paste |
-
-The tests live next to the logic they protect and cover the things that would actually cost money if they broke: slot math, timezones, rate limits. Run them with `npm test`.
-
-## Stack
-
-Next.js 15 · React 19 · Supabase/PostgreSQL · MediaPipe Tasks Vision · Vitest · Vercel
-
-## Run it
+## Quickstart
 
 ```bash
 npm install
-npm run dev        # http://localhost:3000
+npm run dev    # http://localhost:3000
+npm test
 ```
 
-Works without any keys — booking simply falls back to WhatsApp. To launch a real deployment in about 15 minutes, follow [SETUP.md](SETUP.md).
+It runs with no keys. Booking answers “not configured” and the sheet hands the same picks to WhatsApp. To point it at a database, follow [SETUP.md](SETUP.md). Copy `.env.example` to `.env.local`.
+
+## How it works
+
+Slots are proposed in [`lib/availability.js`](lib/availability.js) (service length, 10-minute gap, 30-minute lead, 30 days ahead, salon clock in `Asia/Kolkata`). The guarantee is the exclusion constraint in [`supabase/schema.sql`](supabase/schema.sql): two confirmed appointments on the same day cannot overlap, including two requests at once.
+
+[`/try-on`](app/try-on/page.js) loads MediaPipe hand tracking in the browser and draws on a canvas. Missing Instagram or Google keys leave the embeds and the written client notes in place. A down database does not blank the page.
+
+## Limitations
+
+- The confirmation ID is the only key for viewing, moving, or cancelling a booking. Anyone who has it can do those things. The lookup also returns the phone number stored on that row.
+- Rate limits live in the memory of one server instance. They slow casual repeats. They are not a firewall, and they trust the first address in `x-forwarded-for`.
+- Suggested times sit on a fixed grid (duration + buffer). A gap smaller than that step can stay empty even when the clock would allow a start.
+- The try-on needs a camera (or a photo) and a browser that can run the model. It colours the nails it sees. It does not generate a new picture.
+- Instagram posts and the Google score appear only when those keys are set. Until then the page shows the profile embed and a handful of written notes, not a live rating.
+- “Add to calendar” uses Asia/Kolkata. The salon’s hours in the repo are 11:00–18:00, all week.
 
 ## License
 
 [MIT](LICENSE) © Abhi Patel
-
----
-
-Made with 💅 in Ankleshwar · Women-owned business · [@thenailhubs](https://www.instagram.com/thenailhubs/)

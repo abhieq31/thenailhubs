@@ -413,7 +413,6 @@
   padding: 14px 20px;
   /* 16px keeps iOS Safari from force-zooming the page when the field is focused */
   font-size: 16px;
-  outline: none;
   transition: all 0.2s;
 }
 

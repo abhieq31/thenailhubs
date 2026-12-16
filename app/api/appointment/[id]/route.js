@@ -25,7 +25,10 @@ export async function GET(request, { params }) {
     .eq('confirmation_id', confirmationId)
     .maybeSingle();
 
-  if (error) return NextResponse.json({ detail: error.message }, { status: 500 });
+  if (error) {
+    console.error('appointment lookup failed', error.code || 'unknown');
+    return NextResponse.json({ detail: 'Could not load that appointment. Please try again.' }, { status: 500 });
+  }
   if (!data) return NextResponse.json({ detail: 'Appointment not found' }, { status: 404 });
   return NextResponse.json(data);
 }

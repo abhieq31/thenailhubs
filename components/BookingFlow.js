@@ -1,10 +1,12 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { BUSINESS, SERVICES } from '@/lib/businessRules';
-import { getNextAvailableDates } from '@/lib/availability';
+import { getNextAvailableDates, emptyDayMessage } from '@/lib/availability';
 import { timeToMinutes } from '@/lib/time';
 import { api } from '@/lib/clientApi';
+import { normalizeIndianMobile } from '@/lib/phone';
+import { googleCalendarUrl } from '@/lib/calendar';
 
 // ── Minimal 3-step booking sheet ────────────────────────────────────
 // Service → Date & time → Your details → Confirmed.
@@ -38,19 +40,6 @@ function groupSlots(slots) {
   return groups.filter((g) => g.items.length > 0);
 }
 
-function googleCalendarUrl({ service, date, time, endTime }) {
-  const compact = (iso, t) => `${iso.replace(/-/g, '')}T${t.replace(/:/g, '')}`;
-  const params = new URLSearchParams({
-    action: 'TEMPLATE',
-    text: `${service} @ ${BUSINESS.name} 💅`,
-    dates: `${compact(date, time)}/${compact(date, endTime)}`,
-    details: `Appointment at ${BUSINESS.name}. Questions? WhatsApp ${BUSINESS.phone}.`,
-    location: BUSINESS.address,
-    ctz: BUSINESS.timezone,
-  });
-  return `https://calendar.google.com/calendar/render?${params.toString()}`;
-}
-
 function BookingFlow({ open, initialService, onClose }) {
   const [step, setStep] = useState(0);
   const [service, setService] = useState(null);
@@ -64,8 +53,9 @@ function BookingFlow({ open, initialService, onClose }) {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [confirmed, setConfirmed] = useState(null);
+  const sheetRef = useRef(null);
 
-  const dates = useMemo(() => getNextAvailableDates(8), [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dates = useMemo(() => (open ? getNextAvailableDates(8) : []), [open]);
 
   // preselect a service when opened from a service card
   useEffect(() => {
@@ -75,16 +65,43 @@ function BookingFlow({ open, initialService, onClose }) {
     }
   }, [open, initialService]);
 
+  const closeRef = useRef(onClose);
   useEffect(() => {
     if (!open) return undefined;
+    const previouslyFocused = document.activeElement;
     document.body.style.overflow = 'hidden';
-    const onKey = (e) => e.key === 'Escape' && onClose();
+    sheetRef.current?.focus();
+
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeRef.current();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const sheet = sheetRef.current;
+      if (!sheet) return;
+      const items = [...sheet.querySelectorAll('button, [href], input, select, textarea')].filter(
+        (el) => !el.disabled && el.tabIndex !== -1
+      );
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
     window.addEventListener('keydown', onKey);
     return () => {
       document.body.style.overflow = '';
       window.removeEventListener('keydown', onKey);
+      if (previouslyFocused && previouslyFocused.focus) previouslyFocused.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   // fetch real availability whenever service + date are picked
   useEffect(() => {
@@ -132,6 +149,7 @@ function BookingFlow({ open, initialService, onClose }) {
     onClose();
     if (confirmed) reset(); // keep progress on accidental close, clear after success
   }, [onClose, confirmed, reset]);
+  closeRef.current = close;
 
   const whatsappHandoff = () => {
     const lines = [
@@ -148,7 +166,7 @@ function BookingFlow({ open, initialService, onClose }) {
 
   const submit = async (e) => {
     e.preventDefault();
-    const cleanPhone = phone.replace(/\D/g, '');
+    const cleanPhone = normalizeIndianMobile(phone);
     if (name.trim().length < 2) {
       setSubmitError('Please tell us your name 🙂');
       return;
@@ -195,6 +213,14 @@ function BookingFlow({ open, initialService, onClose }) {
   const svcInfo = service ? SERVICES[service] : null;
   const dateInfo = date ? shortDateParts(date) : null;
   const today = dates[0]?.date;
+  const calendarHref = confirmed
+    ? googleCalendarUrl({
+        service: confirmed.service,
+        date: confirmed.appointment_date,
+        time: confirmed.appointment_time,
+        endTime: confirmed.end_time,
+      })
+    : null;
 
   const crumbs = [
     service && { label: `${svcInfo.icon} ${service}`, step: 0 },
@@ -203,14 +229,22 @@ function BookingFlow({ open, initialService, onClose }) {
   ].filter(Boolean);
 
   return (
-    <div className="bk-overlay" onClick={close} role="dialog" aria-modal="true" aria-label="Book an appointment">
-      <div className="bk-sheet" onClick={(e) => e.stopPropagation()}>
+    <div className="bk-overlay" onClick={close}>
+      <div
+        className="bk-sheet"
+        ref={sheetRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="bk-title"
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="bk-handle" aria-hidden="true" />
 
         {!confirmed && (
           <header className="bk-header">
             <div>
-              <h3 className="bk-title">Book your appointment</h3>
+              <h3 className="bk-title" id="bk-title">Book your appointment</h3>
               <div className="bk-steps" aria-label={`Step ${step + 1} of 3`}>
                 {STEPS.map((label, i) => (
                   <span key={label} className={`bk-step-dot ${i === step ? 'active' : ''} ${i < step ? 'done' : ''}`}>
@@ -262,13 +296,14 @@ function BookingFlow({ open, initialService, onClose }) {
           {/* ── Step 2: date & time ── */}
           {!confirmed && step === 1 && (
             <div className="bk-when">
-              <div className="bk-dates" role="listbox" aria-label="Choose a date">
+              <div className="bk-dates" role="group" aria-label="Choose a date">
                 {dates.map((d) => {
                   const p = shortDateParts(d.date);
                   return (
                     <button
                       key={d.date}
                       className={`bk-date ${date === d.date ? 'active' : ''}`}
+                      aria-pressed={date === d.date}
                       onClick={() => setDate(d.date)}
                     >
                       <span className="bk-date-weekday">
@@ -284,7 +319,7 @@ function BookingFlow({ open, initialService, onClose }) {
               {!date && <p className="bk-hint">Pick a day to see free times ☝️</p>}
 
               {date && slots === null && (
-                <div className="bk-slots-loading">
+                <div className="bk-slots-loading" role="status">
                   <span className="bk-spinner" /> Checking live availability…
                 </div>
               )}
@@ -308,7 +343,7 @@ function BookingFlow({ open, initialService, onClose }) {
               )}
 
               {date && slots !== null && !offline && !slotsError && slots.length === 0 && (
-                <p className="bk-hint">That day is fully booked 😔 — try the next one!</p>
+                <p className="bk-hint" role="status">{emptyDayMessage(service, date)}</p>
               )}
 
               {date && slots !== null && !offline && slots.length > 0 && (
@@ -321,6 +356,7 @@ function BookingFlow({ open, initialService, onClose }) {
                           <button
                             key={s.time}
                             className={`bk-slot ${slot?.time === s.time ? 'active' : ''}`}
+                            aria-pressed={slot?.time === s.time}
                             onClick={() => {
                               setSlot(s);
                               setStep(2);
@@ -391,7 +427,7 @@ function BookingFlow({ open, initialService, onClose }) {
           {confirmed && (
             <div className="bk-success">
               <div className="bk-success-burst" aria-hidden="true">🎉</div>
-              <h3>You&rsquo;re booked, {confirmed.customer_name.split(' ')[0]}!</h3>
+              <h3 id="bk-title">You&rsquo;re booked, {confirmed.customer_name.split(' ')[0]}!</h3>
               <div className="bk-summary-card success">
                 <span className="bk-summary-icon">{svcInfo?.icon}</span>
                 <div>
@@ -405,19 +441,16 @@ function BookingFlow({ open, initialService, onClose }) {
                 Confirmation ID: <strong>{confirmed.confirmation_id}</strong>
               </p>
               <div className="bk-success-actions">
-                <a
-                  className="bk-primary calendar"
-                  href={googleCalendarUrl({
-                    service: confirmed.service,
-                    date: confirmed.appointment_date,
-                    time: confirmed.appointment_time.slice(0, 5),
-                    endTime: confirmed.end_time.slice(0, 5),
-                  })}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  📅 Add to calendar
-                </a>
+                {calendarHref && (
+                  <a
+                    className="bk-primary calendar"
+                    href={calendarHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    📅 Add to calendar
+                  </a>
+                )}
                 <button
                   className="bk-primary whatsapp"
                   onClick={() => {
