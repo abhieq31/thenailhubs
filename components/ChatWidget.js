@@ -2,7 +2,12 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { api } from '@/lib/clientApi';
-import { nowInSalonTime } from '@/lib/time';
+import { BUSINESS, SERVICES } from '@/lib/businessRules';
+import { nowInSalonTime, formatDateLong, formatTime12h, timeToMinutes } from '@/lib/time';
+import { emptyDayMessage } from '@/lib/availability';
+import { normalizeIndianMobile } from '@/lib/phone';
+import { buildCalendarIcs } from '@/lib/calendar';
+import { tabTrapTarget } from '@/lib/dialogFocus';
 
 function ChatWidget({ isOpen, onClose }) {
   const [messages, setMessages] = useState([]);
@@ -11,35 +16,12 @@ function ChatWidget({ isOpen, onClose }) {
   const [isTyping, setIsTyping] = useState(false);
   const [quickReplies, setQuickReplies] = useState([]);
   const messagesEndRef = useRef(null);
+  const chatRef = useRef(null);
   // Active booking / reschedule / manage flow (kept in a ref so async
   // handlers and the input handler always see the latest step)
   const flowRef = useRef(null);
   // Last confirmed booking — powers "Add to Calendar" / "Invite a Friend"
   const lastBookingRef = useRef(null);
-
-  // Business Information
-  const businessInfo = {
-    name: 'The Nail Hubs',
-    tagline: 'Where Elegance Meets Your Fingertips',
-    phone: '+917698235501',
-    address: 'B-292, Garden City, GIDC, Ankleshwar - 393001, Gujarat',
-    hours: 'Open All 7 Days: 11:00 AM - 6:00 PM',
-    instagram: '@thenailhubs',
-    whatsappChannel: 'https://www.whatsapp.com/channel/0029Vb6wVqy7T8bahzFZwV1d',
-    mapsLink: 'https://www.google.com/maps?q=The+Nail+Hubs,+b-292+gardencity+,gidc+ankleshwer+pin:-393001,+Ankleshwar,+Gujarat+393001&ftid=0x3be0237ec798dc17:0xbe20ebcb0a43670a',
-    owner: 'Saloni',
-  };
-
-  // Services with accurate timings
-  const services = [
-    { name: 'Acrylic Nails', duration: '100-120 min', icon: '💅', popular: true },
-    { name: 'Nail Art', duration: '75-120 min', icon: '🎨' },
-    { name: 'Nail Extensions', duration: '90-110 min', icon: '💎' },
-    { name: 'Nail Decals', duration: '25-35 min', icon: '✨' },
-    { name: 'Nail Polish Changes', duration: '25-30 min', icon: '💅' },
-    { name: 'Nail Painting & Designs', duration: '60-90 min', icon: '🖌️' },
-    { name: 'Nail Repair', duration: '20-30 min', icon: '🔧' },
-  ];
 
   // FAQ data
   const faqs = {
@@ -50,7 +32,7 @@ function ChatWidget({ isOpen, onClose }) {
     walkIn: "Walk-ins are welcome! However, we recommend booking an appointment to ensure availability, especially for bridal services.",
     parking: "Yes, Garden City has ample parking space available for our customers.",
     payment: "We accept Cash, UPI, and all major payment methods for your convenience.",
-    duration: "Service durations vary: Acrylic Nails (100-120 min), Nail Art (75-120 min), Extensions (90-110 min), Decals (25-35 min), Polish Change (25-30 min), Nail Repair (20-30 min).",
+    duration: `Service durations: ${Object.entries(SERVICES).map(([name, svc]) => `${name} (${svc.displayDuration})`).join(', ')}.`,
     refill: "We recommend getting a refill every 2-3 weeks for acrylic nails and extensions to maintain their beauty and prevent lifting.",
   };
 
@@ -92,6 +74,40 @@ function ChatWidget({ isOpen, onClose }) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const previouslyFocused = document.activeElement;
+    const root = chatRef.current;
+    const items = root
+      ? [...root.querySelectorAll('button, [href], input, select, textarea')].filter((el) => !el.disabled)
+      : [];
+    (items[0] || root)?.focus();
+
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const dialog = chatRef.current;
+      if (!dialog) return;
+      const list = [...dialog.querySelectorAll('button, [href], input, select, textarea')].filter(
+        (el) => !el.disabled && el.tabIndex !== -1
+      );
+      const next = tabTrapTarget(document.activeElement, list, e.shiftKey, dialog);
+      if (next) {
+        e.preventDefault();
+        next.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      if (previouslyFocused && previouslyFocused.isConnected) previouslyFocused.focus();
+    };
+  }, [isOpen, onClose]);
 
   // Simulate typing effect
   const simulateTyping = (callback, delay = 800) => {
@@ -242,13 +258,13 @@ How can I assist you today?`;
         window.open('tel:+917698235501', '_self');
         break;
       case 'open_maps':
-        window.open(businessInfo.mapsLink, '_blank');
+        window.open(BUSINESS.mapsUrl, '_blank');
         break;
       case 'open_instagram':
         window.open('https://www.instagram.com/thenailhubs/', '_blank');
         break;
       case 'whatsapp_channel':
-        window.open(businessInfo.whatsappChannel, '_blank');
+        window.open(BUSINESS.whatsappChannel, '_blank');
         break;
       case 'whatsapp_chat':
         window.open('https://wa.me/917698235501', '_blank');
@@ -362,9 +378,9 @@ Which day works best for you?`, [
     try {
       const { slots } = await api.getAvailability(flow.service, date, 6);
       if (!slots || slots.length === 0) {
-        addBotMessage(`Oh no, **${dateLabel}** is fully booked! 😅
+        addBotMessage(`**${dateLabel}** — ${emptyDayMessage(flow.service, date)}
 
-Saloni's artistry is in high demand. Shall we try another day?`, [
+Shall we try another day?`, [
           { label: '📅 Pick Another Day', value: `svc:${flow.service}`, highlight: true },
           { label: '🔙 Main Menu', value: 'main_menu' },
         ]);
@@ -431,7 +447,7 @@ And your 10-digit phone number? (We'll use it to confirm your appointment)`);
   };
 
   const handlePhoneInput = (text) => {
-    const phone = text.replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
+    const phone = normalizeIndianMobile(text);
     if (phone.length !== 10) {
       addBotMessage('That doesn\'t look like a valid number — please enter your **10-digit** phone number. 📞');
       return;
@@ -504,30 +520,24 @@ Please save this ID — you can use it right here anytime to reschedule or cance
   const downloadCalendarInvite = () => {
     const b = lastBookingRef.current;
     if (!b) return showWelcomeMessage();
-    const compact = (d, t) => `${d.replace(/-/g, '')}T${t.replace(/:/g, '')}`;
-    const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
-    const ics = [
-      'BEGIN:VCALENDAR',
-      'VERSION:2.0',
-      'PRODID:-//The Nail Hubs//Booking//EN',
-      'BEGIN:VEVENT',
-      `UID:${b.confirmationId}@thenailhubs`,
-      `DTSTAMP:${stamp}`,
-      `DTSTART;TZID=Asia/Kolkata:${compact(b.date, b.time)}`,
-      `DTEND;TZID=Asia/Kolkata:${compact(b.date, b.endTime)}`,
-      `SUMMARY:💅 ${b.service} — The Nail Hubs`,
-      `LOCATION:${businessInfo.address}`,
-      `DESCRIPTION:Confirmation ID: ${b.confirmationId}\\nPhone: ${businessInfo.phone}`,
-      'END:VEVENT',
-      'END:VCALENDAR',
-    ].join('\r\n');
+    const ics = buildCalendarIcs({
+      confirmationId: b.confirmationId,
+      service: b.service,
+      date: b.date,
+      time: b.time,
+      endTime: b.endTime,
+    });
+    if (!ics) {
+      addBotMessage('I couldn\'t build a calendar file for that time. Your confirmation ID is still saved above.');
+      return;
+    }
 
     const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
     const a = document.createElement('a');
     a.href = url;
     a.download = `nail-hubs-${b.confirmationId}.ics`;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
 
     addBotMessage(`📅 Calendar invite downloaded! Open it to add your appointment to your phone's calendar.
 
@@ -583,9 +593,8 @@ Would you like to book a new one?`, [
         return;
       }
       flowRef.current = { type: 'manage', step: 'manage_action', confirmationId, appointment };
-      const dateObj = new Date(`${appointment.appointment_date}T${appointment.appointment_time}`);
-      const formattedDate = dateObj.toLocaleDateString('en-IN', { weekday: 'long', month: 'long', day: 'numeric' });
-      const formattedTime = dateObj.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true });
+      const formattedDate = formatDateLong(appointment.appointment_date);
+      const formattedTime = formatTime12h(timeToMinutes(String(appointment.appointment_time)));
       addBotMessage(`Found it! Here's your appointment: ✨
 
 💅 **${appointment.service}**
@@ -665,9 +674,9 @@ Whenever you're ready to treat yourself, I'm here 24/7. ✨`, [
 
 We offer a wide range of premium nail services:\n\n`;
 
-    services.forEach(service => {
+    Object.entries(SERVICES).forEach(([name, service]) => {
       const popular = service.popular ? ' ⭐ Most Popular' : '';
-      servicesText += `${service.icon} **${service.name}**${popular}\n   ⏱️ ${service.duration}\n\n`;
+      servicesText += `${service.icon} **${name}**${popular}\n   ⏱️ ${service.displayDuration}\n\n`;
     });
 
     servicesText += `✨ All services include premium products & expert care by Saloni!
@@ -849,7 +858,7 @@ Select a question to get your answer:`;
   };
 
   const handleNailCareTips = () => {
-    const randomTips = nailCareTips.sort(() => 0.5 - Math.random()).slice(0, 4);
+    const randomTips = [...nailCareTips].sort(() => 0.5 - Math.random()).slice(0, 4);
 
     const tipsText = `💡 **Nail Care Tips from The Nail Hubs**
 
@@ -872,7 +881,7 @@ Want to maintain beautiful nails? Book a session with Saloni!`;
   const handleReviews = () => {
     const reviewsText = `⭐ **What Our Clients Say**
 
-We're proud to have a **5.0 rating** on Google! Here's what our customers love:
+Here are a few notes guests have left:
 
 💬 *"I went here for my wedding Nail art… Saloni explains well about shapes, gel polish, which colour would suit on my outfits..."*
 — **Vyoma Patel** (Local Guide)
@@ -885,8 +894,6 @@ We're proud to have a **5.0 rating** on Google! Here's what our customers love:
 
 💬 *"Very happy with the service! My sister got her nails done for her birthday ceremony and was too happy!"*
 — **Meet Patel**
-
-🌟 Customers travel from Bharuch just to visit us!
 
 Leave your own review after your visit!`;
 
@@ -1014,7 +1021,7 @@ Leave your own review after your visit!`;
   if (!isOpen) return null;
 
   return (
-    <div className="chat-widget">
+    <div className="chat-widget" ref={chatRef} role="dialog" aria-modal="true" aria-labelledby="chat-title" tabIndex={-1}>
       <div className="chat-header">
         <div className="header-content">
           <div className="header-avatar">
@@ -1022,7 +1029,7 @@ Leave your own review after your visit!`;
             <span className="online-indicator"></span>
           </div>
           <div className="header-info">
-            <h3>The Nail Hubs</h3>
+            <h3 id="chat-title">The Nail Hubs</h3>
             <p className="status">
               <span className="status-dot"></span>
               Online • Typically replies instantly
@@ -1057,8 +1064,8 @@ Leave your own review after your visit!`;
         {isTyping && (
           <div className="message bot">
             <div className="bot-avatar">💅</div>
-            <div className="message-bubble typing">
-              <div className="typing-indicator">
+            <div className="message-bubble typing" role="status" aria-label="Typing">
+              <div className="typing-indicator" aria-hidden="true">
                 <span></span>
                 <span></span>
                 <span></span>

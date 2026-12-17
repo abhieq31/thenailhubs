@@ -8,7 +8,7 @@ function TryOnTeaser() {
       <div className="container">
         <div className="tryon-teaser-card">
           <div className="tryon-teaser-text">
-            <span className="tryon-teaser-badge">🤖 AI-Powered · First in Gujarat</span>
+            <span className="tryon-teaser-badge">On your phone · Camera stays here</span>
             <h2>Try Your Nails On — Before You Book</h2>
             <p>
               Point your camera at your hand and watch colours, shapes and finishes

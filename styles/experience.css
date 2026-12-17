@@ -52,6 +52,18 @@
   border-top: 1px solid rgba(201, 169, 97, 0.35);
 }
 
+.quote-splash-skip {
+  display: block;
+  margin: 22px auto 0;
+  background: transparent;
+  color: #f5edda;
+  border: 1px solid rgba(201, 169, 97, 0.55);
+  border-radius: 999px;
+  padding: 8px 18px;
+  font-size: 0.85rem;
+  letter-spacing: 0.4px;
+}
+
 @keyframes quote-fade-in {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -85,6 +97,10 @@
   background: rgba(10, 10, 10, 0.7);
   backdrop-filter: blur(6px);
   animation: quote-fade-in 0.25s ease both;
+}
+
+.bk-sheet:focus {
+  outline: none;
 }
 
 .bk-sheet {
@@ -144,7 +160,7 @@
   height: 22px;
   border-radius: 50%;
   border: 1px solid rgba(201, 169, 97, 0.4);
-  color: rgba(245, 237, 218, 0.55);
+  color: rgba(245, 237, 218, 0.82);
   font-size: 0.72rem;
   justify-content: center;
   position: relative;
@@ -159,7 +175,7 @@
   font-size: 0.62rem;
   letter-spacing: 0.5px;
   white-space: nowrap;
-  color: rgba(245, 237, 218, 0.45);
+  color: rgba(245, 237, 218, 0.78);
 }
 
 .bk-step-dot.active {
@@ -421,7 +437,7 @@
   font-size: 0.78rem;
   letter-spacing: 0.6px;
   text-transform: uppercase;
-  color: rgba(245, 237, 218, 0.55);
+  color: rgba(245, 237, 218, 0.88);
   margin-bottom: 7px;
 }
 
@@ -433,7 +449,6 @@
   border: 1px solid rgba(201, 169, 97, 0.3);
   color: #f5edda;
   font-size: 1rem;
-  outline: none;
   transition: border-color 0.15s ease;
 }
 

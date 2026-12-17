@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useChat } from './ChatProvider';
 
@@ -8,6 +8,15 @@ function Navbar() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const { openBooking } = useChat();
   const closeMenu = () => setIsMobileMenuOpen(false);
+
+  useEffect(() => {
+    if (!isMobileMenuOpen) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setIsMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isMobileMenuOpen]);
 
   return (
     <nav className="navbar">
@@ -20,12 +29,14 @@ function Navbar() {
         <button
           className="mobile-menu-btn"
           onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-          aria-label="Toggle menu"
+          aria-label={isMobileMenuOpen ? 'Close menu' : 'Open menu'}
+          aria-expanded={isMobileMenuOpen}
+          aria-controls="site-nav"
         >
           {isMobileMenuOpen ? '✕' : '☰'}
         </button>
 
-        <ul className={`nav-menu ${isMobileMenuOpen ? 'mobile-open' : ''}`}>
+        <ul id="site-nav" className={`nav-menu ${isMobileMenuOpen ? 'mobile-open' : ''}`}>
           <li><Link href="/#home" onClick={closeMenu}>Home</Link></li>
           <li><Link href="/#services" onClick={closeMenu}>Services</Link></li>
           <li><Link href="/try-on" className="nav-tryon-link" onClick={closeMenu}>✨ AI Try-On</Link></li>

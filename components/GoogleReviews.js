@@ -81,17 +81,17 @@ function GoogleReviews() {
 
   const isLive = Boolean(data);
   const reviews = isLive ? data.reviews : FALLBACK_REVIEWS;
-  const rating = isLive && data.rating ? data.rating.toFixed(1) : '5.0';
+  const rating = isLive && data.rating ? data.rating.toFixed(1) : null;
   const totalLabel = isLive && data.total_reviews
-    ? `${data.total_reviews} Google reviews and counting!`
-    : 'Join hundreds of satisfied customers!';
+    ? `${data.total_reviews} reviews on Google`
+    : 'A few notes guests left after their visit';
 
   return (
     <>
       <div className="reviews-header">
         <div className="reviews-rating">
-          <span className="star-icon">{stars(rating)}</span>
-          <h3>{rating} Rating on Google</h3>
+          {rating ? <span className="star-icon">{stars(rating)}</span> : null}
+          <h3>{rating ? `${rating} on Google` : 'Client notes'}</h3>
           <p>{totalLabel}</p>
           {isLive && <span className="live-reviews-badge">● Live from Google</span>}
         </div>

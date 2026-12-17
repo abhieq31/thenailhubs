@@ -47,7 +47,7 @@ function Hero() {
           </div>
           <div className="feature-item">
             <span className="feature-icon">💅</span>
-            <span>5+ Years Experience</span>
+            <span>Open 7 Days</span>
           </div>
           <div className="feature-item">
             <span className="feature-icon">✨</span>
